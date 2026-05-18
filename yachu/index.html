@@ -1,0 +1,819 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>요트 다이스 (Yacht Dice)</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- React & ReactDOM -->
+    <script
+      crossorigin
+      src="https://unpkg.com/react@18/umd/react.production.min.js"
+    ></script>
+    <script
+      crossorigin
+      src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"
+    ></script>
+
+    <!-- Babel (JSX 컴파일러) -->
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  </head>
+  <body class="bg-[#C4A484]">
+    <div id="root"></div>
+
+    <script type="text/babel">
+      const { useState, useEffect } = React;
+
+      // --- 아이콘 SVG 컴포넌트 ---
+      const IconUser = ({ size = 24, className = '' }) => (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={className}
+        >
+          <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+          <circle cx="12" cy="7" r="4" />
+        </svg>
+      );
+      const IconUsers = ({ size = 24, className = '' }) => (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={className}
+        >
+          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+      );
+      const IconTrophy = ({ size = 24, className = '' }) => (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={className}
+        >
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
+          <path d="M4 22h16" />
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
+          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
+        </svg>
+      );
+      const IconRotateCcw = ({ size = 24, className = '' }) => (
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          width={size}
+          height={size}
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          className={className}
+        >
+          <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+      );
+
+      // --- 커스텀 주사위 SVG ---
+      const DieSvg = ({ val, className }) => {
+        const dots = {
+          1: [[50, 50]],
+          2: [
+            [25, 25],
+            [75, 75],
+          ],
+          3: [
+            [25, 25],
+            [50, 50],
+            [75, 75],
+          ],
+          4: [
+            [25, 25],
+            [25, 75],
+            [75, 25],
+            [75, 75],
+          ],
+          5: [
+            [25, 25],
+            [25, 75],
+            [50, 50],
+            [75, 25],
+            [75, 75],
+          ],
+          6: [
+            [25, 25],
+            [25, 50],
+            [25, 75],
+            [75, 25],
+            [75, 50],
+            [75, 75],
+          ],
+        };
+
+        return (
+          <svg viewBox="0 0 100 100" className={className}>
+            <rect
+              width="100"
+              height="100"
+              rx="15"
+              fill="white"
+              stroke="#333"
+              strokeWidth="4"
+            />
+            {dots[val] &&
+              dots[val].map((pos, i) => (
+                <circle key={i} cx={pos[0]} cy={pos[1]} r="11" fill="#222" />
+              ))}
+          </svg>
+        );
+      };
+
+      // --- 카테고리 아이콘 ---
+      const CatIcon = ({ id }) => {
+        const baseClass = 'w-4 h-4';
+        if (
+          ['ones', 'twos', 'threes', 'fours', 'fives', 'sixes'].includes(id)
+        ) {
+          const val = {
+            ones: 1,
+            twos: 2,
+            threes: 3,
+            fours: 4,
+            fives: 5,
+            sixes: 6,
+          }[id];
+          return <DieSvg val={val} className={baseClass} />;
+        }
+
+        if (id === 'choice')
+          return (
+            <span className="font-bold text-[14px] leading-none mx-1 text-slate-700">
+              ?
+            </span>
+          );
+        if (id === 'fourOfAKind')
+          return (
+            <div className="flex gap-[2px]">
+              {[1, 2, 3, 4].map((i) => (
+                <div
+                  key={i}
+                  className="w-[6px] h-[6px] bg-slate-700 rounded-[1px]"
+                />
+              ))}
+            </div>
+          );
+        if (id === 'fullHouse')
+          return (
+            <div className="flex gap-[2px] items-end">
+              <div className="w-1.5 h-2 bg-slate-700 rounded-[1px]" />
+              <div className="w-1.5 h-2 bg-slate-700 rounded-[1px]" />
+              <div className="w-1.5 h-2 bg-slate-700 rounded-[1px]" />
+              <div className="w-1.5 h-1.5 bg-slate-500 rounded-[1px]" />
+              <div className="w-1.5 h-1.5 bg-slate-500 rounded-[1px]" />
+            </div>
+          );
+        if (id === 'smallStraight')
+          return (
+            <div className="flex gap-[1px] items-end">
+              <div className="w-1 h-1 bg-slate-700 rounded-sm" />
+              <div className="w-1 h-1.5 bg-slate-700 rounded-sm" />
+              <div className="w-1 h-2 bg-slate-700 rounded-sm" />
+              <div className="w-1 h-2.5 bg-slate-700 rounded-sm" />
+            </div>
+          );
+        if (id === 'largeStraight')
+          return (
+            <div className="flex gap-[1px] items-end">
+              <div className="w-1 h-1 bg-slate-700 rounded-sm" />
+              <div className="w-1 h-1.5 bg-slate-700 rounded-sm" />
+              <div className="w-1 h-2 bg-slate-700 rounded-sm" />
+              <div className="w-1 h-2.5 bg-slate-700 rounded-sm" />
+              <div className="w-1 h-3 bg-slate-700 rounded-sm" />
+            </div>
+          );
+        if (id === 'yacht')
+          return (
+            <div className="flex gap-[1px]">
+              {[1, 2, 3, 4, 5].map((i) => (
+                <div
+                  key={i}
+                  className="w-[4px] h-[4px] bg-red-600 rounded-sm"
+                />
+              ))}
+            </div>
+          );
+        return null;
+      };
+
+      const CATEGORIES = {
+        upper: [
+          { id: 'ones', name: 'Aces' },
+          { id: 'twos', name: 'Deuces' },
+          { id: 'threes', name: 'Threes' },
+          { id: 'fours', name: 'Fours' },
+          { id: 'fives', name: 'Fives' },
+          { id: 'sixes', name: 'Sixes' },
+        ],
+        lower: [
+          { id: 'choice', name: 'Choice' },
+          { id: 'fourOfAKind', name: '4 of a Kind' },
+          { id: 'fullHouse', name: 'Full House' },
+          { id: 'smallStraight', name: 'S. Straight' },
+          { id: 'largeStraight', name: 'L. Straight' },
+          { id: 'yacht', name: 'Yacht' },
+        ],
+      };
+
+      const PLAYER_CONFIG = {
+        1: {
+          color: 'bg-purple-600',
+          text: <IconUser size={20} className="text-white" />,
+        },
+        2: {
+          color: 'bg-red-600',
+          text: <span className="text-white font-black text-sm">2P</span>,
+        },
+        3: {
+          color: 'bg-blue-600',
+          text: <span className="text-white font-black text-sm">3P</span>,
+        },
+        4: {
+          color: 'bg-green-600',
+          text: <span className="text-white font-black text-sm">4P</span>,
+        },
+      };
+
+      function App() {
+        const [gameState, setGameState] = useState('setup');
+        const [playerCount, setPlayerCount] = useState(2);
+
+        const [dice, setDice] = useState([0, 0, 0, 0, 0]);
+        const [locked, setLocked] = useState([
+          false,
+          false,
+          false,
+          false,
+          false,
+        ]);
+        const [rollCount, setRollCount] = useState(0);
+        const [currentPlayer, setCurrentPlayer] = useState(1);
+        const [isRolling, setIsRolling] = useState(false);
+        const [gameOver, setGameOver] = useState(false);
+        const [turnCount, setTurnCount] = useState(1);
+        const [comboMessage, setComboMessage] = useState(null);
+        const [scores, setScores] = useState({});
+
+        const initialScores = () => {
+          const s = {};
+          [...CATEGORIES.upper, ...CATEGORIES.lower].forEach(
+            (cat) => (s[cat.id] = null),
+          );
+          return s;
+        };
+
+        const startGame = (count) => {
+          setPlayerCount(count);
+          const newScores = {};
+          for (let i = 1; i <= count; i++) {
+            newScores[i] = initialScores();
+          }
+          setScores(newScores);
+          setDice([0, 0, 0, 0, 0]);
+          setLocked([false, false, false, false, false]);
+          setRollCount(0);
+          setCurrentPlayer(1);
+          setGameOver(false);
+          setTurnCount(1);
+          setComboMessage(null);
+          setGameState('playing');
+        };
+
+        const checkSpecialCombination = (currentDice) => {
+          if (currentDice.includes(0)) return null;
+
+          const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+          currentDice.forEach((d) => counts[d]++);
+          const vals = Object.values(counts);
+          const keys = Object.keys(counts)
+            .filter((k) => counts[k] > 0)
+            .map(Number)
+            .sort((a, b) => a - b)
+            .join('');
+
+          if (vals.some((c) => c === 5)) return 'YACHT!';
+          if (keys.includes('12345') || keys.includes('23456'))
+            return 'LARGE STRAIGHT!';
+          if (
+            keys.includes('1234') ||
+            keys.includes('2345') ||
+            keys.includes('3456')
+          )
+            return 'SMALL STRAIGHT!';
+          if ((vals.includes(3) && vals.includes(2)) || vals.includes(5))
+            return 'FULL HOUSE!';
+          if (vals.some((c) => c >= 4)) return '4 OF A KIND!';
+
+          return null;
+        };
+
+        useEffect(() => {
+          if (!isRolling && rollCount > 0 && gameState === 'playing') {
+            const combo = checkSpecialCombination(dice);
+            if (combo) {
+              setComboMessage(combo);
+              const timer = setTimeout(() => setComboMessage(null), 1500);
+              return () => clearTimeout(timer);
+            }
+          }
+        }, [isRolling, dice, rollCount, gameState]);
+
+        const rollDice = () => {
+          if (rollCount >= 3 || gameOver) return;
+
+          setIsRolling(true);
+          setComboMessage(null);
+
+          const interval = setInterval(() => {
+            setDice((prev) =>
+              prev.map((d, i) =>
+                locked[i] ? d : Math.floor(Math.random() * 6) + 1,
+              ),
+            );
+          }, 50);
+
+          setTimeout(() => {
+            clearInterval(interval);
+            setDice((prev) =>
+              prev.map((d, i) =>
+                locked[i] ? d : Math.floor(Math.random() * 6) + 1,
+              ),
+            );
+            setRollCount((rc) => rc + 1);
+            setIsRolling(false);
+          }, 400);
+        };
+
+        const toggleLock = (index) => {
+          if (rollCount === 0 || rollCount === 3 || gameOver || isRolling)
+            return;
+          const newLocked = [...locked];
+          newLocked[index] = !newLocked[index];
+          setLocked(newLocked);
+        };
+
+        const getPotentialScore = (categoryId, currentDice) => {
+          if (currentDice.includes(0)) return 0;
+
+          const counts = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0 };
+          currentDice.forEach((d) => counts[d]++);
+          const sum = currentDice.reduce((a, b) => a + b, 0);
+          const vals = Object.values(counts);
+          const keys = Object.keys(counts)
+            .filter((k) => counts[k] > 0)
+            .map(Number)
+            .sort((a, b) => a - b)
+            .join('');
+
+          switch (categoryId) {
+            case 'ones':
+              return counts[1] * 1;
+            case 'twos':
+              return counts[2] * 2;
+            case 'threes':
+              return counts[3] * 3;
+            case 'fours':
+              return counts[4] * 4;
+            case 'fives':
+              return counts[5] * 5;
+            case 'sixes':
+              return counts[6] * 6;
+            case 'choice':
+              return sum;
+            case 'fourOfAKind':
+              return vals.some((c) => c >= 4) ? sum : 0;
+            case 'fullHouse':
+              return (vals.includes(3) && vals.includes(2)) || vals.includes(5)
+                ? sum
+                : 0;
+            case 'smallStraight':
+              return keys.includes('1234') ||
+                keys.includes('2345') ||
+                keys.includes('3456')
+                ? 15
+                : 0;
+            case 'largeStraight':
+              return keys.includes('12345') || keys.includes('23456') ? 30 : 0;
+            case 'yacht':
+              return vals.some((c) => c === 5) ? 50 : 0;
+            default:
+              return 0;
+          }
+        };
+
+        const selectScore = (categoryId) => {
+          if (
+            rollCount === 0 ||
+            scores[currentPlayer][categoryId] !== null ||
+            gameOver ||
+            isRolling
+          )
+            return;
+
+          const score = getPotentialScore(categoryId, dice);
+          const newScores = { ...scores };
+          newScores[currentPlayer][categoryId] = score;
+          setScores(newScores);
+
+          checkGameOver(newScores);
+        };
+
+        const checkGameOver = (currentScores) => {
+          let allDone = true;
+          for (let i = 1; i <= playerCount; i++) {
+            if (!Object.values(currentScores[i]).every((s) => s !== null)) {
+              allDone = false;
+              break;
+            }
+          }
+
+          if (allDone) {
+            setGameOver(true);
+          } else {
+            const nextPlayer =
+              currentPlayer === playerCount ? 1 : currentPlayer + 1;
+            setCurrentPlayer(nextPlayer);
+            if (nextPlayer === 1) setTurnCount((tc) => Math.min(tc + 1, 12));
+            setDice([0, 0, 0, 0, 0]);
+            setLocked([false, false, false, false, false]);
+            setRollCount(0);
+            setComboMessage(null);
+          }
+        };
+
+        const getUpperSubtotal = (playerNum) => {
+          return CATEGORIES.upper.reduce(
+            (sum, cat) => sum + (scores[playerNum]?.[cat.id] || 0),
+            0,
+          );
+        };
+
+        const getBonus = (playerNum) => {
+          return getUpperSubtotal(playerNum) >= 63 ? 35 : 0;
+        };
+
+        const getTotal = (playerNum) => {
+          const lowerSum = CATEGORIES.lower.reduce(
+            (sum, cat) => sum + (scores[playerNum]?.[cat.id] || 0),
+            0,
+          );
+          return getUpperSubtotal(playerNum) + getBonus(playerNum) + lowerSum;
+        };
+
+        const getWinnerMessage = () => {
+          let maxScore = -1;
+          let winners = [];
+          for (let i = 1; i <= playerCount; i++) {
+            const score = getTotal(i);
+            if (score > maxScore) {
+              maxScore = score;
+              winners = [i];
+            } else if (score === maxScore) {
+              winners.push(i);
+            }
+          }
+
+          if (winners.length > 1) return 'Draw!';
+          return `Player ${winners[0]} Wins!`;
+        };
+
+        if (gameState === 'setup') {
+          return (
+            <div className="min-h-screen p-4 flex items-center justify-center font-sans">
+              <div className="bg-[#A51C24] p-8 md:p-12 rounded-[2rem] shadow-2xl border-8 border-[#333] text-center max-w-lg w-full">
+                <div className="bg-white p-6 rounded-2xl shadow-inner mb-8 border-4 border-slate-200">
+                  <h1 className="text-4xl md:text-5xl font-black text-slate-800 tracking-tight mb-2">
+                    YACHT DICE
+                  </h1>
+                  <p className="text-slate-500 font-semibold">
+                    Select Number of Players
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-4">
+                  {[2, 3, 4].map((num) => (
+                    <button
+                      key={num}
+                      onClick={() => startGame(num)}
+                      className="flex items-center justify-center gap-4 bg-white hover:bg-yellow-100 text-slate-800 text-xl font-bold py-4 px-6 rounded-xl border-4 border-[#333] transition-all hover:scale-105 active:scale-95 shadow-md"
+                    >
+                      <IconUsers size={28} className="text-slate-600" />
+                      {num} Players
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          );
+        }
+
+        const playersList = Array.from(
+          { length: playerCount },
+          (_, i) => i + 1,
+        );
+
+        const renderTableRow = (cat) => (
+          <tr key={cat.id} className="bg-white">
+            <td className="border-2 border-[#4A4A4A] p-1 md:p-2 px-2 font-medium text-slate-800 flex items-center gap-2 text-xs md:text-sm whitespace-nowrap">
+              <CatIcon id={cat.id} />
+              <span className="hidden sm:inline">{cat.name}</span>
+              <span className="inline sm:hidden">{cat.name.slice(0, 3)}</span>
+            </td>
+            {playersList.map((pNum) => {
+              const isCurrent = currentPlayer === pNum;
+              const hasScored = scores[pNum][cat.id] !== null;
+              const score = scores[pNum][cat.id];
+              const potential = getPotentialScore(cat.id, dice);
+              const bgClass = isCurrent ? 'bg-[#FDF0B0]' : 'bg-white';
+
+              return (
+                <td
+                  key={pNum}
+                  onClick={() =>
+                    isCurrent && !hasScored && rollCount > 0
+                      ? selectScore(cat.id)
+                      : null
+                  }
+                  className={`border-2 border-[#4A4A4A] p-1 text-center font-bold text-sm md:text-lg transition-colors
+                        ${bgClass}
+                        ${isCurrent && !hasScored && rollCount > 0 && !isRolling ? 'cursor-pointer hover:bg-yellow-300' : ''}
+                        ${hasScored ? 'text-slate-900' : 'text-slate-400'}
+                        `}
+                >
+                  {hasScored
+                    ? score
+                    : isCurrent && rollCount > 0
+                      ? potential
+                      : ''}
+                </td>
+              );
+            })}
+          </tr>
+        );
+
+        return (
+          <div className="min-h-screen p-2 md:p-8 flex items-center justify-center font-sans">
+            <style
+              dangerouslySetInnerHTML={{
+                __html: `
+                    @keyframes comboPopup {
+                        0% { transform: scale(0.3); opacity: 0; }
+                        15% { transform: scale(1.1); opacity: 1; }
+                        25% { transform: scale(1); opacity: 1; }
+                        80% { transform: scale(1); opacity: 1; margin-top: 0; }
+                        100% { transform: scale(1.2); opacity: 0; margin-top: -30px; }
+                    }
+                    .animate-combo-popup {
+                        animation: comboPopup 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+                    }
+                `,
+              }}
+            />
+
+            <div className="w-full max-w-7xl flex flex-col lg:flex-row gap-4 md:gap-6">
+              <div className="w-full lg:w-auto flex-1 bg-white border-[6px] border-[#333] shadow-2xl relative overflow-x-auto overflow-y-hidden rounded-lg">
+                <table className="w-full border-collapse min-w-[320px]">
+                  <thead>
+                    <tr>
+                      <th className="border-b-2 border-r-2 border-[#4A4A4A] p-2 bg-white w-20 md:w-32">
+                        <div className="flex flex-col items-center">
+                          <span className="text-gray-500 font-bold text-[10px] md:text-sm tracking-wide">
+                            Turn
+                          </span>
+                          <span className="text-xl md:text-3xl font-black text-slate-800">
+                            {turnCount}
+                            <span className="text-sm md:text-lg text-slate-400">
+                              /12
+                            </span>
+                          </span>
+                        </div>
+                      </th>
+                      {playersList.map((pNum) => (
+                        <th
+                          key={pNum}
+                          className={`border-b-2 border-[#4A4A4A] p-1 md:p-2 ${currentPlayer === pNum ? 'bg-[#FDF0B0]' : 'bg-white'} transition-colors border-r-2`}
+                        >
+                          <div className="flex justify-center">
+                            <div
+                              className={`w-8 h-8 md:w-12 md:h-12 rounded-full ${PLAYER_CONFIG[pNum].color} border-2 border-slate-800 flex items-center justify-center shadow-inner overflow-hidden`}
+                            >
+                              {PLAYER_CONFIG[pNum].text}
+                            </div>
+                          </div>
+                        </th>
+                      ))}
+                    </tr>
+                    <tr className="bg-[#4A4A4A]">
+                      <td
+                        colSpan={playerCount + 1}
+                        className="border-2 border-[#4A4A4A] p-1 px-3 text-white font-bold text-[10px] md:text-sm tracking-wide"
+                      >
+                        Categories
+                      </td>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {CATEGORIES.upper.map(renderTableRow)}
+                    <tr className="bg-[#999] text-white">
+                      <td className="border-2 border-[#4A4A4A] p-1 px-2 font-semibold text-[10px] md:text-sm shadow-[inset_0_1px_3px_rgba(0,0,0,0.1)]">
+                        Subtotal
+                      </td>
+                      {playersList.map((pNum) => (
+                        <td
+                          key={pNum}
+                          className="border-2 border-[#4A4A4A] p-1 text-center opacity-90 text-[10px] md:text-sm"
+                        >
+                          {getUpperSubtotal(pNum)}
+                          <span className="text-[8px] md:text-xs text-gray-200">
+                            /63
+                          </span>
+                        </td>
+                      ))}
+                    </tr>
+                    <tr className="bg-[#888] text-white">
+                      <td className="border-2 border-[#4A4A4A] p-1 px-2 font-semibold text-[10px] md:text-sm shadow-[inset_0_1px_3px_rgba(0,0,0,0.1)]">
+                        +35 Bonus
+                      </td>
+                      {playersList.map((pNum) => (
+                        <td
+                          key={pNum}
+                          className={`border-2 border-[#4A4A4A] p-1 text-center font-bold text-sm md:text-base ${getBonus(pNum) > 0 ? 'text-yellow-300' : ''}`}
+                        >
+                          {getBonus(pNum) > 0 ? 35 : 0}
+                        </td>
+                      ))}
+                    </tr>
+                    <tr className="bg-white">
+                      <td
+                        colSpan={playerCount + 1}
+                        className="border-2 border-[#4A4A4A] p-1 px-2 text-[9px] md:text-[11px] text-slate-600 text-center bg-gray-50 tracking-tight"
+                      >
+                        Bonus if ⚀-⚅ are over 63 points
+                      </td>
+                    </tr>
+                    {CATEGORIES.lower.map(renderTableRow)}
+                    <tr className="bg-[#333] text-white">
+                      <td className="border-2 border-[#4A4A4A] p-2 md:p-3 px-2 md:px-4 font-black text-sm md:text-lg">
+                        Total
+                      </td>
+                      {playersList.map((pNum) => {
+                        const isWinner =
+                          gameOver &&
+                          getTotal(pNum) ===
+                            Math.max(...playersList.map((p) => getTotal(p)));
+                        return (
+                          <td
+                            key={pNum}
+                            className={`border-2 border-[#4A4A4A] p-2 md:p-3 text-center font-black text-base md:text-xl ${isWinner ? 'text-yellow-400 bg-[#444]' : ''}`}
+                          >
+                            {getTotal(pNum)}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="w-full lg:w-[500px] xl:w-[600px] shrink-0 flex flex-col gap-4 relative">
+                <div className="flex-1 bg-[#D9A05B] rounded-[1.5rem] md:rounded-[2rem] border-8 border-[#966336] shadow-2xl relative flex items-center justify-center p-3 md:p-6 overflow-hidden min-h-[350px] md:min-h-[450px]">
+                  <div
+                    className="absolute inset-0 opacity-20 pointer-events-none"
+                    style={{
+                      backgroundImage:
+                        'repeating-linear-gradient(45deg, transparent, transparent 10px, #000 10px, #000 20px)',
+                    }}
+                  ></div>
+
+                  <div className="w-full h-full aspect-square md:aspect-auto max-w-lg bg-[#A51C24] rounded-[1.5rem] md:rounded-[4rem] border-[12px] md:border-[24px] border-[#333] shadow-[inset_0_20px_50px_rgba(0,0,0,0.8)] relative flex flex-col items-center justify-center">
+                    {comboMessage && !gameOver && (
+                      <div className="absolute inset-0 z-50 flex items-center justify-center pointer-events-none">
+                        <span
+                          key={rollCount}
+                          className="text-3xl md:text-5xl lg:text-6xl font-black text-white italic tracking-wider animate-combo-popup text-center leading-tight px-4"
+                          style={{
+                            textShadow:
+                              '4px 4px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000, 2px 2px 0 #000, 0 10px 20px rgba(0,0,0,0.9)',
+                          }}
+                        >
+                          {comboMessage}
+                        </span>
+                      </div>
+                    )}
+
+                    {gameOver ? (
+                      <div className="flex flex-col items-center justify-center text-white z-10 p-4 md:p-6 bg-black/40 rounded-3xl backdrop-blur-sm text-center w-4/5">
+                        <IconTrophy
+                          size={48}
+                          className="text-yellow-400 mb-2 md:mb-4"
+                        />
+                        <h2 className="text-2xl md:text-4xl font-black text-yellow-400 mb-4 md:mb-6">
+                          {getWinnerMessage()}
+                        </h2>
+                        <div className="flex flex-col gap-3">
+                          <button
+                            onClick={() => startGame(playerCount)}
+                            className="flex items-center justify-center gap-2 bg-yellow-400 text-slate-900 px-6 py-3 rounded-full font-black text-lg md:text-xl hover:bg-yellow-300 transition shadow-lg active:scale-95"
+                          >
+                            <IconRotateCcw size={20} /> Play Again
+                          </button>
+                          <button
+                            onClick={() => setGameState('setup')}
+                            className="flex items-center justify-center gap-2 bg-slate-700 text-white px-6 py-2 rounded-full font-bold text-sm md:text-base hover:bg-slate-600 transition shadow-lg active:scale-95"
+                          >
+                            <IconUsers size={16} /> Change Players
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="grid grid-cols-3 gap-3 md:gap-6 justify-items-center mb-12 md:mb-16 z-10 w-4/5">
+                          {dice.map((val, i) => (
+                            <div
+                              key={i}
+                              onClick={() => toggleLock(i)}
+                              className={`w-14 h-14 md:w-20 md:h-20 lg:w-24 lg:h-24 transition-all duration-200 cursor-pointer shadow-xl rounded-[16px] md:rounded-[24px]
+                                    ${val === 0 ? 'bg-slate-200 border-4 border-slate-300 flex items-center justify-center' : 'bg-white border-2 border-gray-200'}
+                                    ${locked[i] ? 'ring-[4px] md:ring-[6px] ring-yellow-400 transform -translate-y-2' : 'hover:scale-105'}
+                                    ${isRolling && !locked[i] ? 'scale-90 opacity-80' : ''}
+                                    `}
+                            >
+                              {val === 0 ? (
+                                <span className="text-3xl md:text-5xl font-bold text-slate-400">
+                                  ?
+                                </span>
+                              ) : (
+                                <DieSvg val={val} className="w-full h-full" />
+                              )}
+                            </div>
+                          ))}
+                        </div>
+
+                        <button
+                          onClick={rollDice}
+                          disabled={rollCount >= 3 || isRolling}
+                          className={`absolute bottom-6 md:bottom-10 px-6 py-3 md:px-8 md:py-4 rounded-full font-black text-xl md:text-3xl tracking-wide shadow-2xl transition-all transform z-20 border-4
+                                ${
+                                  rollCount >= 3 || isRolling
+                                    ? 'bg-slate-600 text-slate-400 border-slate-700 cursor-not-allowed'
+                                    : 'bg-white text-[#A51C24] border-white hover:bg-gray-100 hover:scale-105 active:scale-95'
+                                }
+                                `}
+                        >
+                          {rollCount === 0
+                            ? 'Shake cup'
+                            : `Roll Again (${3 - rollCount})`}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      const root = ReactDOM.createRoot(document.getElementById('root'));
+      root.render(<App />);
+    </script>
+  </body>
+</html>
